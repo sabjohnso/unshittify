@@ -45,6 +45,8 @@ BASH_WRITE_PATTERNS=(
   '(^|[[:space:];&|(])git[[:space:]]+(am|apply|checkout|cherry-pick|clean|merge|pull|rebase|reset|restore|revert|stash|switch)([[:space:]]|$)'
   '(^|[[:space:];&|(])(chmod|chown|chgrp)([[:space:]]|$)'
   '(^|[[:space:];&|(])(python3?|node|ruby|perl)[[:space:]]+-[ce]([^[:alnum:]_-]|$)'
+  '(^|[[:space:];&|(])(python3?|node|ruby|perl)([[:space:]]+-[^[:space:]]*)*[[:space:]]*<<'  # program from a heredoc or here-string
+  '<<[^|;&]*\|[[:space:]]*(python3?|node|ruby|perl)([[:space:]]+-[^[:space:]]+)*([[:space:]]+(-|[0-9]+)([[:space:]]|$)|[[:space:]]*($|[;&|)]|[0-9]*>))'  # program from a heredoc through a pipe; a lone number is what the exemption strip leaves of 2>&1
   '(^|[;&|(][[:space:]]*)install([[:space:]]|$)'             # the coreutils tool
   '>>?[[:space:]]*[^&[:space:]]'                             # redirection to a path
 )

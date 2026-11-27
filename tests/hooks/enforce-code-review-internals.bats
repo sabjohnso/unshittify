@@ -247,6 +247,8 @@ WRITE_FIXTURES=(
   "git reset --hard"
   "chmod +x run.sh"
   "python3 -c \"open('src/x.c','w').write('')\""
+  "python3 - <<'EOF'"
+  "cat <<'EOF' | python3"
   "printf 'x' > out.txt"
   "printf 'x' >> out.txt"
 )
@@ -417,6 +419,31 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
              'perl -e "open F, q(>src/x.pl)"'; do
     run code_was_edited "$(shaped_event Bash command="$cmd")"
     [ "$status" -eq 0 ] || { echo "undetected write: $cmd"; return 1; }
+  done
+}
+
+@test "a file written by an interpreter that reads its program from a heredoc requires the reviews" {
+  local cmd
+  for cmd in $'python3 - <<\'EOF\'\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'python3 <<EOF\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'cd src && python3 -I - <<-EOF\n\topen("a.cpp","w").write("")\n\tEOF' \
+             $'node <<EOF\nrequire("fs").writeFileSync("src/a.js","")\nEOF' \
+             $'cat <<\'EOF\' | python3\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'cat <<EOF | python3 -I -\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'cat <<EOF | python3 2>&1\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'cat <<EOF | python3 && echo ok\nopen("src/a.cpp","w").write("")\nEOF' \
+             $'cat <<EOF | python3 - arg\nopen("src/a.cpp","w").write("")\nEOF'; do
+    run code_was_edited "$(shaped_event Bash command="$cmd")"
+    [ "$status" -eq 0 ] || { echo "undetected write: $cmd"; return 1; }
+  done
+}
+
+@test "a heredoc that is data and not the program of an interpreter is not a code change" {
+  local cmd
+  for cmd in $'cat <<EOF | python3 -m json.tool\n{"a": 1}\nEOF' \
+             $'git commit -m "$(cat <<\'EOF\'\nUse node | python3 in the docs\nEOF\n)"'; do
+    run code_was_edited "$(shaped_event Bash command="$cmd")"
+    [ "$status" -ne 0 ] || { echo "falsely flagged: $cmd"; return 1; }
   done
 }
 
