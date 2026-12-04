@@ -33,7 +33,7 @@ Steps 1 to 4 below mirror the generic seam-assessment process of the `/developme
 5. Make the requested change through the seam, under strict TDD:
    a. Write the tests first. For a symbol that does not exist yet, a compile failure (an undeclared identifier, an undefined reference) is valid red evidence. Confirm it before you implement.
    b. Implement the minimum code that makes the new tests pass.
-   c. Make sure that each assertion tests the property that it claims. A property can be, for example, that the code keeps a value, is idempotent, or does not cross a boundary. Put the targeted regression back for a moment. Confirm that the test fails. Then restore the fix and confirm that the test passes again.
+   c. Make sure that each assertion tests the property that it claims. A property can be, for example, that the code keeps a value, is idempotent, or does not cross a boundary. Read each new assertion and compare the value that it checks with that property. The red run in step 5a is the evidence that the assertion can fail. Do not put a regression back after the fix, and do not change the production code in a different way, to see a test fail again. That is a mutation run, by hand or with a mutation tool. Do a mutation run only when your prompt says that the user directly asked for one.
 6. Build the project again and run its test suite (not only the new test) to confirm that everything is green. Record the real counts from that run. Do not assume them.
 7. Return these items:
    - What you assessed.
