@@ -371,6 +371,7 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
   # "|" turns the next command into an argument and hides it.
   local clause separator
   for clause in 'echo hi >/dev/null' 'echo hi > /tmp/log.txt' 'echo hi >notes.md' \
+                "echo hi >${HOME}/.claude/a.sh" \
                 'mkdir -p /tmp/work' 'touch /tmp/x'; do
     for separator in ';' '; ' '|' '&&' '&' $'\n'; do
       run code_was_edited "$(shaped_event Bash command="${clause}${separator}install -m 644 a.c b.c")"
@@ -553,8 +554,8 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
 #
 # Edit, Write, and NotebookEdit change a file, but not always a file in the
 # tree under review. A draft of a reply in the scratchpad (under /tmp) or a
-# memory note of the harness (~/.claude/projects/<project>/memory/) is not
-# code. Each one cost four reviews on a turn with no diff. The exempt set
+# file under the .claude directory of the user (~/.claude/) is not in that
+# tree. Each one cost four reviews on a turn with no diff. The exempt set
 # has the same traversal guards as the Bash exemption above.
 
 @test "an edit tool on a temporary file is not a code change" {
@@ -569,21 +570,123 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
   done
 }
 
-@test "an edit tool on a memory note of the harness is not a code change" {
-  local path
-  for path in "${HOME}/.claude/projects/-home-sbj-Sandbox-miner/memory/MEMORY.md" \
-              "${HOME}/.claude/projects/p/memory/note.txt"; do
-    run code_was_edited "$(shaped_event Write file_path="$path")"
-    [ "$status" -ne 0 ] || { echo "falsely flagged: $path"; return 1; }
+@test "an edit tool on a file under the .claude directory of the user is not a code change" {
+  # The directory holds the settings, the memory notes, and the plugin
+  # snapshots of the harness. None of them is in the tree under review.
+  local tool path
+  for tool in Edit Write NotebookEdit; do
+    for path in "${HOME}/.claude/settings.json" \
+                "${HOME}/.claude/statusline-command.sh" \
+                "${HOME}/.claude/projects/-home-sbj-Sandbox-miner/memory/MEMORY.md" \
+                "${HOME}/.claude/projects/p/memory/note.txt" \
+                "${HOME}/.claude/projects/p/memory/sub/note.txt" \
+                "${HOME}/.claude/plugins/cache/m/p/0.1.0/agents/a.json"; do
+      run code_was_edited "$(shaped_event "$tool" file_path="$path")"
+      [ "$status" -ne 0 ] || { echo "falsely flagged: $tool $path"; return 1; }
+    done
   done
 }
 
-@test "a memory-shaped path outside the home directory is a code change" {
-  # A repository can hold its own .claude directory. Only the notes of the
-  # harness, under the home directory of the user, are exempt.
+@test "a redirection to a file under the .claude directory of the user is not a code change" {
+  local cmd
+  for cmd in "printf x > ${HOME}/.claude/statusline-command.sh" \
+             "printf x >>${HOME}/.claude/projects/p/memory/sub/note.txt" \
+             "jq . a.json >${HOME}/.claude/settings.json 2>/dev/null" \
+             "make > ${HOME}/.claude/build.log && grep -c error ${HOME}/.claude/build.log"; do
+    run code_was_edited "$(shaped_event Bash command="$cmd")"
+    [ "$status" -ne 0 ] || { echo "falsely flagged: $cmd"; return 1; }
+  done
+}
+
+@test "a redirection that only looks like the .claude directory of the user requires the reviews" {
+  # The hook reads the raw text. It does not expand "~" or a variable, so
+  # those forms count. The exemption covers the redirection operator only.
+  local cmd
+  for cmd in "printf x > ${HOME}/.claudex/a.sh" \
+             "printf x > ${HOME}/.claude-old/a.sh" \
+             "printf x > ${HOME}/.claude" \
+             "printf x > ${HOME}/src/repo/.claude/a.sh" \
+             "printf x > /x${HOME}/.claude/a.sh" \
+             "printf x > ${HOME}/.claude/../src/a.c" \
+             "printf x > ${HOME}/.claude/a/../../src/a.c" \
+             "printf x > ${HOME}/.claude/a>x.c" \
+             "printf x > ${HOME}/.claude/\$(cp\${IFS}a.c\${IFS}b.c)" \
+             "printf x > ${HOME}/.claude/\"../src/a.c\"" \
+             'printf x > ~/.claude/a.sh' \
+             'printf x > $HOME/.claude/a.sh' \
+             "cp a.sh ${HOME}/.claude/a.sh" \
+             "sed -i s/a/b/ ${HOME}/.claude/settings.json"; do
+    run code_was_edited "$(shaped_event Bash command="$cmd")"
+    [ "$status" -eq 0 ] || { echo "undetected write: $cmd"; return 1; }
+  done
+}
+
+# source_with_home <home>
+#
+# Sources the hook again with a different home directory. The hook builds
+# its exemption tables from HOME when it is sourced.
+source_with_home() {
+  HOME="$1"
+  # shellcheck source=/dev/null
+  source "$SCRIPT"
+}
+
+@test "a home directory that holds a regex character or the sed delimiter is matched literally" {
+  source_with_home '/home/a@b.c+d'
+  run code_was_edited "$(shaped_event Edit file_path='/home/a@b.c+d/.claude/x.sh')"
+  [ "$status" -ne 0 ]
+  run code_was_edited "$(shaped_event Edit file_path='/home/a@bXc+d/.claude/x.sh')"
+  [ "$status" -eq 0 ]
+  run code_was_edited "$(shaped_event Bash command='printf x > /home/a@b.c+d/.claude/x.sh')"
+  [ "$status" -ne 0 ]
+  run code_was_edited "$(shaped_event Bash command='printf x > /home/a@bXc+d/.claude/x.sh')"
+  [ "$status" -eq 0 ]
+}
+
+@test "a home directory that the shell reads as more than one word exempts no redirection" {
+  # The shell reads `> /home/a b/.claude/x.sh` as a write to /home/a. An
+  # exemption of the raw text would hide that write.
+  local home
+  for home in '/home/a b' '/home/a;b' '/home/a$b' "/home/a'b" '/home/a>b' \
+              '/home/a|b' '/home/a&b' '/home/a(b' '/home/a)b' '/home/a<b' \
+              '/home/a`b' '/home/a"b' '/home/a\b' $'/home/a\tb'; do
+    source_with_home "$home"
+    run code_was_edited "$(shaped_event Bash command="printf x > ${home}/.claude/x.sh")"
+    [ "$status" -eq 0 ] || { echo "undetected write: $home"; return 1; }
+    # The edit tools get the path as one value, so that route stays exempt.
+    run code_was_edited "$(shaped_event Edit file_path="${home}/.claude/x.sh")"
+    [ "$status" -ne 0 ] || { echo "falsely flagged: $home"; return 1; }
+  done
+}
+
+@test "a home directory that holds a newline exempts nothing" {
+  # grep reads a newline in a pattern as a separator of two patterns. The
+  # first one, "^/home/a", would match each file below /home/a.
+  source_with_home $'/home/a\nb'
+  run code_was_edited "$(shaped_event Edit file_path='/home/a/src/x.c')"
+  [ "$status" -eq 0 ]
+  run code_was_edited "$(shaped_event Bash command='printf x > /home/a/src/x.c')"
+  [ "$status" -eq 0 ]
+}
+
+@test "a home directory that is not absolute exempts nothing" {
+  local home
+  for home in '' 'relative/home'; do
+    source_with_home "$home"
+    run code_was_edited "$(shaped_event Edit file_path="${home}/.claude/x.sh")"
+    [ "$status" -eq 0 ] || { echo "undetected edit: '${home}'"; return 1; }
+    run code_was_edited "$(shaped_event Bash command="printf x > ${home}/.claude/x.sh")"
+    [ "$status" -eq 0 ] || { echo "undetected write: '${home}'"; return 1; }
+  done
+}
+
+@test "a .claude directory outside the home directory is a code change" {
+  # A repository can hold its own .claude directory. Only the directory of
+  # the harness, directly under the home directory of the user, is exempt.
   local path
   for path in /srv/repo/.claude/projects/p/memory/note.txt \
               "${HOME}/src/repo/.claude/projects/p/memory/note.txt" \
+              "${HOME}/src/repo/.claude/a.sh" \
               "/x${HOME}/.claude/projects/p/memory/note.txt"; do
     run code_was_edited "$(shaped_event Write file_path="$path")"
     [ "$status" -eq 0 ] || { echo "undetected edit: $path"; return 1; }
@@ -626,9 +729,11 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
   local path
   for path in /home/sbj/Sandbox/miner/src/parser.cpp \
               src/parser.cpp \
-              "${HOME}/.claude/settings.json" \
-              "${HOME}/.claude/projects/p/other/note.txt" \
-              "${HOME}/.claude/projects/p/memory/sub/note.txt"; do
+              "${HOME}/.claudex/a.sh" \
+              "${HOME}/.claude-old/a.sh" \
+              "${HOME}/.claude/" \
+              "${HOME}/.claude" \
+              "${HOME}/.bashrc"; do
     run code_was_edited "$(shaped_event Edit file_path="$path")"
     [ "$status" -eq 0 ] || { echo "undetected edit: $path"; return 1; }
   done
@@ -641,7 +746,9 @@ DOC_TARGETS=(notes.md ./docs/guide.rst /home/user/project/PLAN.org)
               /tmpfoo/bar.c \
               /var/tmpfoo/bar.c \
               "${HOME}/.claude/projects/p/memory/../../../../Sandbox/src/a.c" \
-              "${HOME}/.claude/projects/../projects/p/memory/x/../../a.c"; do
+              "${HOME}/.claude/projects/../projects/p/memory/x/../../a.c" \
+              "${HOME}/.claude/../src/a.c" \
+              "${HOME}/.claude/./a.c"; do
     run code_was_edited "$(shaped_event Write file_path="$path")"
     [ "$status" -eq 0 ] || { echo "undetected edit: $path"; return 1; }
   done
@@ -903,6 +1010,8 @@ NOISE_SPECS=(
   "Write|/tmp/claude-1000/p/s/scratchpad/reply.md"
   "Edit|/var/tmp/notes.md"
   "Write|${HOME}/.claude/projects/p/memory/note.md"
+  "Edit|${HOME}/.claude/statusline-command.sh"
+  "Bash|printf 'x' > ${HOME}/.claude/statusline-command.sh"
   "Write|/home/sbj/p/README.md"
   "Edit|docs/guide.rst"
   "Bash|printf 'x' >> PLAN.org"
@@ -1158,5 +1267,76 @@ review_line_for() {
       echo "repeated: [${repeated}]"
       return 1
     }
+  done
+}
+
+# --- law: the .claude directory of the user ---------------------------------
+#
+# Each path made from the directory and safe components is exempt, by both
+# routes and for both redirection operators. Each of three mutations of
+# that path removes the exemption, by both routes:
+#
+#   a "." or ".." component at a random position,
+#   a component that holds a character which ends a word or starts a
+#   substitution in the shell,
+#   a different name in the place of ".claude".
+
+HOME_COMPONENTS=(a b.c .hidden ..x x..y d-1 e_2 memory claude 0.1.0)
+DOT_COMPONENTS=(. ..)
+UNSAFE_COMPONENTS=('a>b' 'a$b' "a'b" 'a"b' 'a`b' 'a(b' 'a<b' 'a\b')
+ROOT_MUTATIONS=(.claudex x.claude .Claude .claude-old claude .claude.d)
+REDIRECTIONS=('>' '>>' '> ' '>> ')
+
+# assert_claude_path <exempt|counts> <path> <redirection>
+#
+# Checks the verdict of both routes for one path.
+assert_claude_path() {
+  local want="$1" path="$2" redirection="$3" route event
+  for route in edit write; do
+    if [ "$route" = edit ]; then event="$(shaped_event Write file_path="$path")"
+    else event="$(shaped_event Bash command="printf x ${redirection}${path}")"; fi
+    run code_was_edited "$event"
+    if [ "$want" = exempt ]; then
+      [ "$status" -ne 0 ] || { echo "falsely flagged ${route}: ${redirection}${path}"; return 1; }
+    else
+      [ "$status" -eq 0 ] || { echo "undetected ${route}: ${redirection}${path}"; return 1; }
+    fi
+  done
+}
+
+# path_with_insert <root> <cut> <component>
+#
+# Prints root, the first cut entries of PARTS, the component, and the rest
+# of PARTS, as one path.
+path_with_insert() {
+  local path="$1" cut="$2" i
+  for ((i = 0; i < cut; i++)); do path+="/${PARTS[i]}"; done
+  path+="/$3"
+  for ((i = cut; i < ${#PARTS[@]}; i++)); do path+="/${PARTS[i]}"; done
+  printf '%s' "$path"
+}
+
+@test "law: a path under the .claude directory is exempt, and each mutation removes the exemption" {
+  prng_reset
+  local trial depth i cut redirection insert root
+  local -a PARTS
+  for ((trial = 0; trial < TRIALS; trial++)); do
+    prng_next 4; depth=$((PRNG_VALUE + 1))
+    PARTS=()
+    for ((i = 0; i < depth; i++)); do
+      prng_next "${#HOME_COMPONENTS[@]}"; PARTS+=("${HOME_COMPONENTS[PRNG_VALUE]}")
+    done
+    prng_next "${#REDIRECTIONS[@]}"; redirection="${REDIRECTIONS[PRNG_VALUE]}"
+    assert_claude_path exempt "${HOME}/.claude$(printf '/%s' "${PARTS[@]}")" "$redirection"
+
+    prng_next "$((depth + 1))"; cut="$PRNG_VALUE"
+    prng_next "${#DOT_COMPONENTS[@]}"; insert="${DOT_COMPONENTS[PRNG_VALUE]}"
+    assert_claude_path counts "$(path_with_insert "${HOME}/.claude" "$cut" "$insert")" "$redirection"
+
+    prng_next "${#UNSAFE_COMPONENTS[@]}"; insert="${UNSAFE_COMPONENTS[PRNG_VALUE]}"
+    assert_claude_path counts "$(path_with_insert "${HOME}/.claude" "$cut" "$insert")" "$redirection"
+
+    prng_next "${#ROOT_MUTATIONS[@]}"; root="${ROOT_MUTATIONS[PRNG_VALUE]}"
+    assert_claude_path counts "${HOME}/${root}$(printf '/%s' "${PARTS[@]}")" "$redirection"
   done
 }

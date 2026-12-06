@@ -156,7 +156,10 @@ BASH_DOC_PATH="[^${BASH_PATH_STOP}]*\\.${DOC_FILE_EXTENSIONS}"
 # constants in place. The test "an exempt clause never hides the write that
 # follows it" fails when a number is wrong.
 #
-# Two rules, and the purpose of each:
+# The rules of this table, and the purpose of each. A rule that depends on
+# the environment is not here. add_home_claude_exemptions below adds the one
+# such rule, for the .claude directory of the user, to this table and to
+# EDIT_EXEMPT_PATHS.
 #
 #   redirection   The redirection pattern is otherwise so broad that a
 #                 routine `make >/dev/null` demands four reviews and teaches
@@ -191,19 +194,15 @@ BASH_WRITE_EXEMPTIONS=(
 #   temporary     The same paths as the Bash redirection exemption above. The
 #                 scratchpad of the harness is under /tmp, and the model
 #                 drafts each reply there for the prose review.
-#   memory notes  $HOME/.claude/projects/<project>/memory/<note>. These are
-#                 notes of the harness about the user and the work, not
-#                 code. The entry is anchored on the home directory, because
-#                 a repository can hold a .claude directory of its own. A
-#                 file in a subdirectory of memory/ is not exempt. With no
-#                 absolute HOME, the entry is absent.
+#   user .claude  $HOME/.claude and each path below it. See
+#                 home_claude_path below the table.
 #   documentation A file with a DOC_FILE_EXTENSIONS extension, in any
 #                 directory. The required reviews are reviews of code, and
 #                 they have no finding to make on prose. In a repository
 #                 whose product is Markdown, this entry also exempts the
 #                 product.
 #
-# Each path component of the two directory entries comes from
+# Each path component of the directory entries comes from
 # BASH_TEMP_COMPONENT, which rejects "." and "..". Thus no path that
 # traverses out of an exempt directory matches. The documentation entry
 # reads only the end of the path, so a traversal cannot change its answer.
@@ -231,11 +230,50 @@ ere_escape() {
   printf '%s' "$escaped"
 }
 
-if [[ "${HOME:-}" == /* ]]; then
-  EDIT_EXEMPT_PATHS+=(
-    "^$(ere_escape "$HOME")/\\.claude/projects/${BASH_TEMP_COMPONENT}/memory/${BASH_TEMP_COMPONENT}\$"
-  )
-fi
+# home_claude_path
+#
+# Prints the extended regex for each path below the .claude directory of the
+# user. The directory itself does not match. That directory holds the settings, the memory notes, and
+# the plugin snapshots of the harness. None of them is in the tree under
+# review. The regex is anchored on the home directory, because a repository
+# can hold a .claude directory of its own. Each component comes from
+# BASH_TEMP_COMPONENT, so a path that leaves through ".." does not match.
+#
+# Fails, and prints nothing, when HOME is not absolute or holds a newline.
+# grep reads a newline in a pattern as a separator of two patterns, and the
+# first one would match each file below a prefix of the home directory.
+home_claude_path() {
+  [[ "${HOME:-}" == /* && "$HOME" != *$'\n'* ]] || return 1
+  printf '%s' "$(ere_escape "$HOME")/\\.claude(/${BASH_TEMP_COMPONENT})+"
+}
+
+# add_home_claude_exemptions
+#
+# Adds the .claude directory of the user to EDIT_EXEMPT_PATHS and to
+# BASH_WRITE_EXEMPTIONS. The two routes get the exemption from the one
+# regex, so they cannot disagree about which paths are below the directory.
+# With no usable home directory, it adds nothing.
+#
+# The redirection rule has the form of the first BASH_WRITE_EXEMPTIONS rule.
+# \3 is its BASH_WORD_END group, after the two groups of the path. The "@"
+# delimits the rule, so a "@" in the home directory gets a backslash.
+#
+# The redirection rule is absent when the home directory holds a
+# BASH_PATH_STOP character. The shell reads `>/home/a b/.claude/x` as a
+# write to /home/a, and the raw text would hide that write. The edit tools
+# get the path as one value, so their entry stays.
+#
+# The rule reads the raw text. `>~/.claude/x` and `>$HOME/.claude/x` count
+# as writes, because the hook does not expand a word.
+add_home_claude_exemptions() {
+  local path splits_a_word="[${BASH_PATH_STOP}]"
+  path=$(home_claude_path) || return 0
+  EDIT_EXEMPT_PATHS+=("^${path}\$")
+  [[ ! "$HOME" =~ $splits_a_word ]] || return 0
+  BASH_WRITE_EXEMPTIONS+=("s@>>?[[:space:]]*${path//@/\\@}${BASH_WORD_END}@ \\3@g")
+}
+
+add_home_claude_exemptions
 
 # Subagents that the judgement below says do not change the tree under
 # review. Every OTHER subagent_type counts as a possible code change. The
