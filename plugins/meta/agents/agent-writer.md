@@ -2,7 +2,7 @@
 name: agent-writer
 description: Writes a new Claude Code subagent (the frontmatter, the tool scope, and the system prompt) for a plugin in this repository. Writes it in the house style of plugins/*/agents. Use when a subagent must write an agent, for example to scaffold several agents in one pass. Also use it to keep a long draft session out of the main conversation.
 tools: Read, Write, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # Agent Writer

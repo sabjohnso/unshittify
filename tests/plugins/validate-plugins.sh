@@ -45,10 +45,12 @@ KNOWN_TOOLS=(
   TaskStop TodoWrite ToolSearch WebFetch WebSearch Workflow Write
 )
 
-# The models that an agent can name. "Every agent names its model" is a
-# house rule with a stated reason. The cost and the capability of an agent
-# must not change with the model of the session.
-KNOWN_MODELS=(haiku sonnet opus)
+# The model aliases that an agent can name. "Every agent names its model" is
+# a house rule with a stated reason. The cost and the capability of an agent
+# must not change with the model of the session. Thus "inherit" is not here,
+# although the harness accepts it. known_model below also accepts a full
+# identifier of each alias.
+KNOWN_MODELS=(haiku sonnet opus fable)
 
 # The frontmatter keys that each file kind can carry, per the write-skill
 # and write-agent authoring skills of the meta plugin. The harness ignores
@@ -412,9 +414,25 @@ check_skill() {
   fi
 }
 
+# known_model <value>
+#
+# Succeeds when the value is an alias in KNOWN_MODELS, or a full model
+# identifier of one. A full identifier pins one version of an alias. It is
+# "claude-", the alias, and one or more version numbers, each after a "-",
+# for example claude-opus-5-5 or claude-sonnet-5. The harness accepts each
+# value that its --model flag accepts. This check is stricter on purpose: an
+# identifier with a different shape is more probably an error than a model.
+known_model() {
+  local value="$1" alias
+  for alias in "${KNOWN_MODELS[@]}"; do
+    [[ "$value" == "$alias" || "$value" =~ ^claude-${alias}(-[0-9]+)+$ ]] && return 0
+  done
+  return 1
+}
+
 # --- check: one agent file --------------------------------------------------
 check_agent() {
-  local file="$1" expected name model known found
+  local file="$1" expected name model
   check_frontmatter_common "$file" || return 0
   check_unknown_keys "$file" "${KNOWN_AGENT_KEYS[@]}"
 
@@ -435,11 +453,7 @@ check_agent() {
     report "$file" "${FM_LINE[model]:-1}" \
       "no model. Every agent here names one, so its cost and capability do not change with the model of the session"
   else
-    found=0
-    for known in "${KNOWN_MODELS[@]}"; do
-      [ "$model" = "$known" ] && { found=1; break; }
-    done
-    [ "$found" -eq 1 ] || report "$file" "${FM_LINE[model]}" "unknown model '${model}'"
+    known_model "$model" || report "$file" "${FM_LINE[model]}" "unknown model '${model}'"
   fi
 
   if [ -n "${FM_RAW[tools]:-}" ]; then

@@ -343,6 +343,69 @@ argument-hint: Two (#:c, #:d).'
   [[ "$output" == *":5: unknown model 'gpt'"* ]]
 }
 
+@test "check_agent accepts a full model identifier" {
+  local dir
+  dir="$(mktemp -d "$(fixture_dir)/fixture.XXXXXX")"
+  printf -- '---\nname: doer\ndescription: A thing.\ntools: Read\nmodel: claude-opus-5-5\n---\n\nBody.\n' \
+    > "${dir}/doer.md"
+  run check_agent "${dir}/doer.md"
+  [ -z "$output" ]
+}
+
+# --- known_model ------------------------------------------------------------
+#
+# The harness accepts an alias, or a full model identifier that pins one
+# version of that alias. The identifier is "claude-", the alias, and one or
+# more version numbers, each after a "-".
+
+@test "known_model accepts the fable alias" {
+  known_model fable
+}
+
+@test "known_model rejects inherit, because each agent here names its model" {
+  run known_model inherit
+  # The status 1 is a rejection. The status 127 is a function that is absent.
+  [ "$status" -eq 1 ]
+}
+
+# Law: for each alias, the alias and each full identifier of it are known.
+# Each mutation of a full identifier is unknown: no version, an empty
+# version, a version that is not a number, an unknown family, no "claude-"
+# prefix, a capital letter, and text before or after the identifier.
+@test "law: an alias and each full identifier of it are known, and each mutation is unknown" {
+  local alias major minor id mutant
+  RANDOM=20261207
+  for alias in "${KNOWN_MODELS[@]}"; do
+    known_model "$alias" || { echo "rejected the alias: $alias"; return 1; }
+    for _ in 1 2 3 4 5 6 7 8; do
+      major=$((RANDOM % 40)); minor=$((RANDOM % 40))
+      for id in "claude-${alias}-${major}" "claude-${alias}-${major}-${minor}" \
+                "claude-${alias}-${major}-${minor}-$((RANDOM))"; do
+        known_model "$id" || { echo "rejected the identifier: $id"; return 1; }
+      done
+      for mutant in \
+        "claude-${alias}" \
+        "claude-${alias}-" \
+        "claude-${alias}-${major}-" \
+        "claude-${alias}--${major}" \
+        "claude-${alias}-${major}x" \
+        "claude-${alias}-x${major}" \
+        "claude-${alias}x-${major}" \
+        "claude-x${alias}-${major}" \
+        "${alias}-${major}" \
+        "Claude-${alias}-${major}" \
+        "claude-${alias}-${major} " \
+        " claude-${alias}-${major}" \
+        "claude-${alias}-${major}"$'\n'"gpt" \
+        "x-claude-${alias}-${major}" \
+        "${alias}x" \
+        ""; do
+        if known_model "$mutant"; then echo "accepted the mutant: [$mutant]"; return 1; fi
+      done
+    done
+  done
+}
+
 @test "check_agent reports an argument-scoped tool on the tools line" {
   local dir
   dir="$(mktemp -d "$(fixture_dir)/fixture.XXXXXX")"

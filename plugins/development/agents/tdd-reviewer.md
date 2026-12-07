@@ -2,7 +2,7 @@
 name: tdd-reviewer
 description: Reviews a diff, a file, or a commit range against the strict TDD (red-green-refactor) requirement of this project. A failed test must come before each implementation. The implementation must be the minimum that the tests demand. A refactor must not change what the tests assert. Use when a subagent must do a TDD-compliance review, for example as the automatic postcondition after code is added or changed. Use it also so the review does not clutter the main conversation.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # TDD Reviewer

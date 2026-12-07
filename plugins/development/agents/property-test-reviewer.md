@@ -2,7 +2,7 @@
 name: property-test-reviewer
 description: Reviews new or changed data types and operations against the Algebra Driven Design requirement of this project. The types and the operations must be designed as algebras with explicit laws. Property-based tests (QCheck or an equivalent) must check those laws, not only examples. Example-based tests (Alcotest or an equivalent) are for edge cases and regressions. Use when a subagent must do this review, for example as the automatic postcondition after code is added or changed. Use it also so the review does not clutter the main conversation.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # Property Test Reviewer

@@ -2,7 +2,7 @@
 name: efficiency-reviewer
 description: Reviews code (a diff, a file, or the pending changes of the working tree) for wasted computation that costs the user time. Finds superlinear work where linear work is enough, redundant recomputation, repeated or avoidable I/O, quadratic rebuilds, needless materialization, missing early exits, and wrong data structures. Reports each one with its cost class and a concrete fix. Use when a subagent must do an efficiency review, for example as the automatic postcondition after code is added or changed. Also use it so the review does not clutter the main conversation. Also use it to review several files in one pass.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # Efficiency Reviewer

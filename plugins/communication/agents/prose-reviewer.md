@@ -2,7 +2,7 @@
 name: prose-reviewer
 description: Reviews a piece of prose against Simplified Technical English (ASD-STE100) and the prose standards of this project. The prose can be a drafted response, a document, or a file. Returns the confirmed problems and a corrected version. Use when a subagent must do a prose review. Examples are a review of a long document and a check of several files in one pass. Another example is a review whose exchanges must stay out of the main conversation.
 tools: Read, Grep, Glob, Edit
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # Prose Reviewer

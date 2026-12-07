@@ -2,7 +2,7 @@
 name: nst-reviewer
 description: Reviews code against the Normalized Systems Theory (NST) principles of this project for evolvable code. The code can be a diff, a file, or the pending changes of the working tree. Reports each violation with its principle and a concrete fix. Use when a subagent must do an NST review, for example as the automatic postcondition after code is added or changed. Also use it so the review does not clutter the main conversation. Also use it to review several files in one pass.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # NST Reviewer

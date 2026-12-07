@@ -2,7 +2,7 @@
 name: clang-query-runner
 description: Builds and runs clang-query AST matcher expressions to find every occurrence of a structural C++ code pattern precisely, and not by a text search. Examples are a call to a specific function, every override of a method, and every use of a type. It adjusts the matcher until the matcher catches exactly the intended pattern. Use when a subagent must do a clang-query search, for example to keep the trial and error of the matcher out of the main conversation. Also use when the user asks you to find, locate, or search for a C++ code pattern structurally.
 tools: Bash, Read, Grep, Glob
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # clang-query runner

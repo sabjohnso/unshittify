@@ -2,7 +2,7 @@
 name: cpp-editor
 description: Writes or edits C++ code with the "make changing easy, then make the easy change" discipline of this repository and with the C++-specific idioms. It puts an exception-to-Result guard at the tested library boundary and not in the application or main() code. It puts the main path of a precondition check in the first branch and the error in the else (never a guard clause first). It splits an oversized driver function into one function per job. It chooses a range algorithm over an explicit loop only where no early-exit side effect is involved. It checks every change with a real build and test run. Use when a subagent must write or edit C++ code. Also use when the user asks you to implement, fix, or refactor C++ code under the TDD and NST discipline of this project.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: sonnet
+model: claude-opus-5-5
 ---
 
 # C++ Editor

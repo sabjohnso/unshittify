@@ -653,6 +653,36 @@ model: gpt'
   [[ "$output" == *"unknown model 'gpt'"* ]]
 }
 
+@test "the validator accepts the fable alias and a full model identifier" {
+  root="$(new_marketplace)"
+  add_plugin "$root" demo
+  add_agent "$root" demo doer \
+    'name: doer
+description: Does the fixture thing. Use when delegating a fixture.
+tools: Read, Grep
+model: fable'
+  add_agent "$root" demo pinned \
+    'name: pinned
+description: Does the fixture thing. Use when delegating a fixture.
+tools: Read, Grep
+model: claude-fable-5-2'
+  run "$VALIDATOR" "$root"
+  [ "$status" -eq 0 ]
+}
+
+@test "the validator reports a full identifier of an unknown model family" {
+  root="$(new_marketplace)"
+  add_plugin "$root" demo
+  add_agent "$root" demo doer \
+    'name: doer
+description: Does the fixture thing. Use when delegating a fixture.
+tools: Read, Grep
+model: claude-gpt-5'
+  run "$VALIDATOR" "$root"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unknown model 'claude-gpt-5'"* ]]
+}
+
 @test "the validator reports an agent with no description" {
   root="$(new_marketplace)"
   add_plugin "$root" demo
