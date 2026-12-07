@@ -31,13 +31,13 @@ claude plugin list --json          # confirm what is installed and enabled
 ## The hooks
 
 `hooks/` is not a plugin, and the marketplace manifest does not load it. It
-holds three bash scripts. You wire them into `~/.claude/settings.json`
+holds bash scripts. You wire them into `~/.claude/settings.json`
 yourself, by absolute path. After that, they apply in **every** project on
 the machine, not only in this one.
 
 | Script | Event | What it does |
 |--------|-------|--------------|
-| `enforce-prose-review.sh` | `Stop` | Blocks the end of a turn when the final message is substantial prose that the `communication:prose-reviewer` agent did not see. That agent checks Simplified Technical English first. |
+| `remind-prose-rules.sh` | `UserPromptSubmit` | Adds a reminder to the context after each prompt: write the reply in Simplified Technical English and with correct grammar. It gives advice and blocks nothing. |
 | `enforce-code-review.sh` | `Stop` | Blocks the end of a turn when a file changed but not all of the four required reviews ran. It counts the changes made through `Bash` and through a delegated subagent, not only through the `Edit` tool. An edit of a temporary file, of a memory note of the harness, or of a documentation file (`*.md`, `*.org`, `*.rst`) does not count. |
 | `confirm-git-commit-push.sh` | `PreToolUse` (`Bash`) | Denies `git commit` until the prose reviewer has seen the message. Asks before each commit and each push. |
 
@@ -52,8 +52,12 @@ Run `/global:check-settings`, which reports exactly what is absent. Then run
   "hooks": {
     "Stop": [
       { "hooks": [
-          { "type": "command", "command": "bash /home/you/src/unshittify/hooks/enforce-prose-review.sh" },
           { "type": "command", "command": "bash /home/you/src/unshittify/hooks/enforce-code-review.sh" }
+      ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [
+          { "type": "command", "command": "bash /home/you/src/unshittify/hooks/remind-prose-rules.sh" }
       ] }
     ],
     "PreToolUse": [
@@ -78,10 +82,9 @@ agent is told to do. It is not a fact read from the `tools:` line of the
 agent. No entry is in the table because it looks harmless there. Every agent
 in this repository holds a tool that writes: `Bash`, or `Edit` in the case of
 `communication:prose-reviewer`. A delegation to an agent that is not in the
-table costs a redundant review. For `communication:prose-reviewer`, the cost
-was higher. `enforce-prose-review.sh` demands that agent on every substantial
-reply. Until the table exempted it, the two hooks left no move that satisfied
-both. One required the review, and the other blocked the turn for the review.
+table costs a redundant review. `communication:prose-reviewer` is in the
+table because `confirm-git-commit-push.sh` demands that agent before each
+commit.
 
 ## Development
 

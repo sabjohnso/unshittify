@@ -299,16 +299,16 @@ add_home_claude_exemptions
 # stands:
 #
 #   communication:prose-reviewer   Holds Edit, and is in the list. It is the
-#                                  one agent that another Stop hook MANDATES.
-#                                  enforce-prose-review.sh blocks a
-#                                  substantial reply until this agent runs
-#                                  on it. When that mandated delegation
-#                                  counted as a possible code change, the two
-#                                  hooks had no move that satisfied both. One
-#                                  demanded the review, and the other blocked
-#                                  the turn for the review. What this agent
-#                                  edits is the prose it was given, and the
-#                                  review of that prose is the call itself.
+#                                  one agent that another hook MANDATES.
+#                                  confirm-git-commit-push.sh denies a git
+#                                  commit until this agent runs in the
+#                                  turn. If that mandated delegation
+#                                  counted as a possible code change, each
+#                                  commit of a documentation change would
+#                                  require the four code reviews. What this
+#                                  agent edits is the prose it was given,
+#                                  and the review of that prose is the call
+#                                  itself.
 #   communication:table-formatter  Holds the same tools and is NOT in the
 #                                  list. No hook mandates it, so an entry
 #                                  removes no deadlock. Its own instructions
@@ -342,8 +342,8 @@ transcript_path_from() {
 # The turn boundary, the tool_use event schema, and the brief-turn opt-out
 # are in the shared library (find_turn_start_line,
 # tool_use_events_since_line, turn_requests_brevity). Thus this hook and
-# enforce-prose-review.sh agree on where a turn starts, on the shape of an
-# event, and on which turns are exempt.
+# confirm-git-commit-push.sh agree on where a turn starts and on the shape
+# of an event.
 
 # Each of the three predicates below answers one question about the events
 # of the turn, and code_was_edited is their disjunction. They are separate

@@ -226,38 +226,19 @@ all_reviews_via_agents() {
   [ -z "$output" ]
 }
 
-# --- the two Stop hooks must agree on one transcript ------------------------
+# --- the mandated prose review is not a code change -------------------------
 #
-# Nothing else in either suite runs both hooks against the same input.
-# That is why a deadlock between them shipped. enforce-prose-review.sh
-# MANDATES a delegation of a substantial reply to
-# communication:prose-reviewer, and that delegation was an unknown subagent
-# here. So the turn that satisfied one hook was blocked by the other, with
-# no move left that satisfied both.
+# confirm-git-commit-push.sh MANDATES a delegation to
+# communication:prose-reviewer before each git commit. When that delegation
+# was an unknown subagent here, the turn that satisfied the one hook was
+# blocked by this one.
 
-# substantial_prose <word-count>
-#
-# A plain-prose assistant message of the requested length. It is long
-# enough to pass the MIN_WORDS threshold of enforce-prose-review.sh.
-substantial_prose() {
-  local count="$1" i out=""
-  for ((i = 0; i < count; i++)); do
-    out+="word${i} "
-  done
-  printf '%s' "$out"
-}
-
-@test "a turn whose only delegation is the mandated prose review satisfies both Stop hooks" {
+@test "a turn whose only delegation is the mandated prose review requires no code review" {
   transcript="$(write_transcript "$(printf '%s\n%s\n%s\n' \
     "$(typed_prompt_event 'explain how the turn boundary is computed')" \
     "$(tool_use_event Read)" \
     "$(tool_use_event Agent subagent_type=communication:prose-reviewer)")")"
-  stdin="$(stdin_payload transcript_path="$transcript" \
-                         last_assistant_message="$(substantial_prose 120)")"
-
-  run_hook "${HOOKS_DIR}/enforce-prose-review.sh" "$stdin"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ] || { echo "prose hook blocked: $output"; return 1; }
+  stdin="$(stdin_payload transcript_path="$transcript")"
 
   run_hook "$SCRIPT" "$stdin"
   [ "$status" -eq 0 ]

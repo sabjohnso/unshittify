@@ -1,5 +1,5 @@
 ---
-description: Add missing repository hook wiring to the global Claude Code settings of the user (~/.claude/settings.json). The wiring is the Stop, UserPromptSubmit, and PreToolUse entries for the hook scripts of a marketplace (enforce-prose-review.sh, enforce-code-review.sh, report-dead-jobs.sh, confirm-git-commit-push.sh, and deny-untracked-background.sh). Add it only after you show the exact JSON and get explicit approval. Use only when the user types this slash command, after the user saw a check-settings report that named the missing wiring.
+description: Add missing repository hook wiring to the global Claude Code settings of the user (~/.claude/settings.json). The wiring is the Stop, UserPromptSubmit, and PreToolUse entries for the hook scripts of a marketplace (enforce-code-review.sh, report-dead-jobs.sh, remind-prose-rules.sh, confirm-git-commit-push.sh, and deny-untracked-background.sh). Add it only after you show the exact JSON and get explicit approval. Use only when the user types this slash command, after the user saw a check-settings report that named the missing wiring.
 argument-hint: "[marketplace path, if more than one has hooks]"
 disable-model-invocation: true
 allowed-tools: Read, Bash(jq:*), Bash(cp ~/.claude/settings.json:*), Bash(mv ~/.claude/settings.json.new:*)
@@ -25,9 +25,9 @@ The command is `bash <path>/hooks/<script>`, where `<path>` is the `extraKnownMa
 
 | Script                           | Event                         | Matcher |
 |----------------------------------|-------------------------------|---------|
-| `enforce-prose-review.sh`        | `Stop`                        | none    |
 | `enforce-code-review.sh`         | `Stop`                        | none    |
 | `report-dead-jobs.sh`            | `Stop` and `UserPromptSubmit` | none    |
+| `remind-prose-rules.sh`          | `UserPromptSubmit`            | none    |
 | `confirm-git-commit-push.sh`     | `PreToolUse`                  | `Bash`  |
 | `deny-untracked-background.sh`   | `PreToolUse`                  | `Bash`  |
 

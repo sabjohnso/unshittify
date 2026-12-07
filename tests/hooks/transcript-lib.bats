@@ -593,7 +593,7 @@ harness_line() {
 }
 
 # --- turn_requests_brevity ------------------------------------------------
-# The one-turn opt-out of the user from the Stop hooks: a genuine prompt
+# The one-turn opt-out of the user from the code review gate: a genuine prompt
 # whose text opens with "Briefly" or "briefly". Only positive evidence
 # counts. A marker fallback or a "briefly" in the middle of a sentence must
 # never stand a gate down.

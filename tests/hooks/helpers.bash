@@ -171,7 +171,7 @@ meta_injection_event() {
 # structure, only its origin.kind separates it from a typed prompt. The
 # harness always writes it AFTER the Agent tool_use that started the
 # subagent. A boundary on it therefore hides the delegation that produced
-# it. That defeated the check of enforce-prose-review.sh for every review
+# it. That defeated a hook that demanded a review, for every review
 # delegated asynchronously. It is not a genuine prompt, so it must never act
 # as a boundary.
 task_notification_event() {

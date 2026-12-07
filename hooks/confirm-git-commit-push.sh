@@ -10,10 +10,9 @@
 # the commit.
 set -euo pipefail
 
-# The agent that satisfies the commit gate. Keep this value equal to
-# REVIEW_AGENT in enforce-prose-review.sh. The two hooks apply the same
-# prose-review policy at two moments, the time of the commit and the end of
-# the turn. A rename must change both.
+# The agent that satisfies the commit gate. This hook is the only one that
+# mandates a prose review. READ_ONLY_AGENTS in enforce-code-review.sh holds
+# the same name, so a rename must change both.
 REVIEW_AGENT="communication:prose-reviewer"
 
 # The directory of this script. The expansion starts no process. A path with
